@@ -88,7 +88,7 @@ const PNAME={day:"за сегодня",week:"за неделю",month:"за ме
 const PERIODS=[["day","Сегодня"],["week","Неделя"],["month","Месяц"],["all","Всё"]];
 const tg=window.Telegram?window.Telegram.WebApp:null;
 const API="https://surely-glaucoma-mustard.ngrok-free.dev";
-let CUR="₽", CATS={expense:[],income:[]}, curPeriod="month", canAdd=false;
+let CUR="₽", CATS={expense:[],income:[]}, curPeriod="month", canAdd=false, IS_OWNER=false;
 let addForm={type:"expense",category_id:null}, editForm={id:null,type:"expense",category_id:null};
 
 function fmt(n){ const s=n<0?"−":""; return s+Math.abs(n).toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2})+" "+CUR; }
@@ -104,10 +104,16 @@ function donut(parts,total){
 }
 
 function render(d){
-  CUR=d.currency||"₽"; CATS=d.categories||{expense:[],income:[]}; curPeriod=d.period||"month";
+  CUR=d.currency||"₽"; CATS=d.categories||{expense:[],income:[]}; curPeriod=d.period||"month"; IS_OWNER=!!d.is_owner;
   const lbl=PNAME[curPeriod], app=document.getElementById("app"); app.innerHTML="";
 
   app.appendChild(el(`<div class="balance-card"><div class="label">Текущий баланс</div><div class="value">${fmt(d.balance)}</div></div>`));
+
+  if(IS_OWNER){
+    const ab=el(`<button class="act" style="width:100%;background:var(--card);color:var(--accent);margin-bottom:14px">🛠 Админ-панель</button>`);
+    ab.onclick=loadAdmin;
+    app.appendChild(ab);
+  }
 
   if(canAdd){
     const a=el(`<div class="actions"><button class="act out" id="b-out">➖ Расход</button><button class="act in" id="b-in">➕ Доход</button></div>`);
@@ -212,6 +218,36 @@ const DEMO={ currency:"₽", balance:42350, period:"month", month:{income:85000,
   breakdown:[{name:"Продукты",emoji:"🛒",total:12400},{name:"Жильё",emoji:"🏠",total:9000},{name:"Кафе и рестораны",emoji:"🍽️",total:8300},{name:"Транспорт",emoji:"🚌",total:5200},{name:"Развлечения",emoji:"🎮",total:4100},{name:"Здоровье",emoji:"🩺",total:2150},{name:"Одежда",emoji:"👕",total:1500}],
   recent:[{type:"expense",amount:540,category:"Продукты",emoji:"🛒",note:"Магазин",date:"2026-06-26T12:10:00"},{type:"income",amount:85000,category:"Зарплата",emoji:"💼",note:null,date:"2026-06-25T10:00:00"},{type:"expense",amount:320,category:"Кафе и рестораны",emoji:"🍽️",note:"Обед",date:"2026-06-25T13:30:00"}],
   categories:{expense:[],income:[]} };
+
+async function loadAdmin(){
+  const app=document.getElementById("app"); app.innerHTML=`<div class="state">Загрузка…</div>`;
+  try{
+    const res=await fetch(API+"/api/admin",{ headers:{"ngrok-skip-browser-warning":"true","X-Init-Data":tg?tg.initData:""} });
+    if(!res.ok) throw new Error("HTTP "+res.status);
+    renderAdmin(await res.json());
+  }catch(e){ app.innerHTML=`<div class="state">Не удалось загрузить админку.<br>${e.message}</div>`; }
+}
+
+function renderAdmin(d){
+  const app=document.getElementById("app"); app.innerHTML="";
+  const back=el(`<button class="act" style="width:100%;background:var(--card);color:var(--accent);margin-bottom:14px">← Назад</button>`);
+  back.onclick=()=>load(curPeriod);
+  app.appendChild(back);
+  app.appendChild(el(`<div class="row">
+    <div class="pill"><div class="label">👥 Пользователей</div><div class="amt">${d.total_users}</div></div>
+    <div class="pill"><div class="label">🧾 Операций</div><div class="amt">${d.total_transactions}</div></div></div>`));
+  app.appendChild(el(`<div class="row">
+    <div class="pill"><div class="label">🆕 Сегодня</div><div class="amt in">${d.new_today}</div></div>
+    <div class="pill"><div class="label">🆕 За 7 дней</div><div class="amt in">${d.new_week}</div></div></div>`));
+  const sec=el(`<div class="section"><h2>Пользователи</h2></div>`);
+  if(d.users && d.users.length){
+    d.users.forEach(u=>{
+      const uname=u.username?("@"+u.username):"—";
+      sec.appendChild(el(`<div class="tx"><div class="ico">👤</div><div class="mid"><div class="cat">${u.first_name||"—"}</div><div class="sub">${uname} · ${fmtDate(u.created_at)}</div></div></div>`));
+    });
+  } else sec.appendChild(el(`<div class="empty">Пока нет</div>`));
+  app.appendChild(sec);
+}
 
 async function load(period){
   curPeriod=period||curPeriod;
