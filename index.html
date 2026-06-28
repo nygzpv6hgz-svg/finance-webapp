@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Мои финансы</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --bg: var(--tg-theme-bg-color, #000000);
+    --card: var(--tg-theme-section-bg-color, #1C1C1E);
+    --card2: var(--tg-theme-secondary-bg-color, #2C2C2E);
+    --ink: var(--tg-theme-text-color, #FFFFFF);
+    --muted: var(--tg-theme-hint-color, #8E8E93);
+    --accent: var(--tg-theme-accent-text-color, #0A84FF);
+    --green:#30D158; --red:#FF453A; --radius:16px;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body{ margin:0; background:var(--bg); color:var(--ink); font:16px/1.4 -apple-system,"SF Pro Text",system-ui,sans-serif; padding:16px 16px 40px; max-width:560px; margin:0 auto; }
+  .balance-card{ background:var(--card); border-radius:var(--radius); padding:22px 20px; text-align:center; margin-bottom:14px; }
+  .balance-card .label{ color:var(--muted); font-size:14px; }
+  .balance-card .value{ font-size:36px; font-weight:700; letter-spacing:-0.5px; margin-top:6px; }
+  .actions{ display:flex; gap:12px; margin-bottom:14px; }
+  .act{ flex:1; border:none; border-radius:var(--radius); padding:15px; font-size:16px; font-weight:600; color:#fff; cursor:pointer; }
+  .act.out{ background:var(--red); } .act.in{ background:var(--green); } .act:active{ filter:brightness(0.9); }
+  .seg{ display:flex; background:var(--card); border-radius:12px; padding:3px; margin-bottom:14px; }
+  .seg button{ flex:1; border:none; background:transparent; color:var(--muted); font-size:14px; padding:8px 4px; border-radius:9px; cursor:pointer; }
+  .seg button.on{ background:var(--accent); color:#fff; font-weight:600; }
+  .row{ display:flex; gap:12px; margin-bottom:14px; }
+  .pill{ flex:1; background:var(--card); border-radius:var(--radius); padding:14px 16px; }
+  .pill .label{ color:var(--muted); font-size:13px; } .pill .amt{ font-size:20px; font-weight:600; margin-top:4px; }
+  .amt.in{ color:var(--green); } .amt.out{ color:var(--red); }
+  .section{ background:var(--card); border-radius:var(--radius); padding:16px; margin-bottom:14px; }
+  .section h2{ font-size:15px; font-weight:600; margin:0 0 12px; color:var(--muted); text-transform:uppercase; letter-spacing:0.4px; }
+  .donut-wrap{ display:flex; align-items:center; gap:18px; }
+  .donut{ position:relative; width:130px; height:130px; flex:0 0 auto; }
+  .donut .center{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .donut .center .c-label{ font-size:11px; color:var(--muted); } .donut .center .c-val{ font-size:15px; font-weight:700; }
+  .legend{ flex:1; display:flex; flex-direction:column; gap:8px; min-width:0; }
+  .legend .li{ display:flex; align-items:center; gap:8px; font-size:14px; }
+  .legend .dot{ width:10px; height:10px; border-radius:50%; flex:0 0 auto; }
+  .legend .nm{ flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .legend .pc{ color:var(--muted); font-variant-numeric:tabular-nums; }
+  .tx{ display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--card2); }
+  .tx:last-child{ border-bottom:none; } .tx.tap{ cursor:pointer; } .tx.tap:active{ opacity:0.6; }
+  .tx .ico{ width:38px; height:38px; border-radius:50%; background:var(--card2); display:flex; align-items:center; justify-content:center; font-size:19px; flex:0 0 auto; }
+  .tx .mid{ flex:1; min-width:0; } .tx .cat{ font-weight:500; }
+  .tx .sub{ color:var(--muted); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tx .sum{ font-weight:600; font-variant-numeric:tabular-nums; } .tx .sum.in{ color:var(--green); } .tx .sum.out{ color:var(--ink); }
+  .state{ text-align:center; color:var(--muted); padding:40px 20px; } .empty{ color:var(--muted); text-align:center; padding:14px; }
+  .backdrop{ position:fixed; inset:0; background:rgba(0,0,0,0.5); display:none; align-items:flex-end; z-index:10; }
+  .backdrop.show{ display:flex; }
+  .sheet{ width:100%; max-width:560px; margin:0 auto; background:var(--bg); border-radius:20px 20px 0 0; padding:18px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .sheet h3{ margin:0 0 14px; font-size:18px; text-align:center; }
+  .sheet .amount{ width:100%; border:none; background:var(--card); color:var(--ink); border-radius:var(--radius); padding:16px; font-size:26px; font-weight:700; text-align:center; outline:none; margin-bottom:14px; }
+  .chips{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+  .chip{ border:none; background:var(--card); color:var(--ink); border-radius:12px; padding:9px 12px; font-size:14px; cursor:pointer; } .chip.sel{ background:var(--accent); color:#fff; }
+  .note{ width:100%; border:none; background:var(--card); color:var(--ink); border-radius:var(--radius); padding:13px 16px; font-size:15px; outline:none; margin-bottom:14px; }
+  .save{ width:100%; border:none; border-radius:var(--radius); padding:16px; font-size:17px; font-weight:600; color:#fff; cursor:pointer; } .save:disabled{ opacity:0.45; }
+  .del{ width:100%; border:none; border-radius:var(--radius); padding:14px; font-size:16px; font-weight:600; color:var(--red); background:var(--card); cursor:pointer; margin-top:10px; }
+</style>
+</head>
+<body>
+  <div id="app"><div class="state">Загрузка…</div></div>
+
+  <div class="backdrop" id="add-backdrop">
+    <div class="sheet">
+      <h3 id="add-title">Новый расход</h3>
+      <input class="amount" id="a-amount" inputmode="decimal" placeholder="0" autocomplete="off">
+      <div class="chips" id="a-cats"></div>
+      <input class="note" id="a-note" placeholder="Комментарий (необязательно)" autocomplete="off">
+      <button class="save" id="a-save" disabled>Сохранить</button>
+    </div>
+  </div>
+
+  <div class="backdrop" id="edit-backdrop">
+    <div class="sheet">
+      <h3 id="edit-title">Операция</h3>
+      <input class="amount" id="e-amount" inputmode="decimal" placeholder="0" autocomplete="off">
+      <div class="chips" id="e-cats"></div>
+      <button class="save" id="e-save">Сохранить</button>
+      <button class="del" id="e-del">🗑 Удалить</button>
+    </div>
+  </div>
+
+<script>
+const PALETTE=["#0A84FF","#30D158","#5E5CE6","#FF9F0A","#FF375F","#40C8E0","#BF5AF2","#FFD60A","#FF453A","#66D4CF","#64D2FF","#AC8E68"];
+const PNAME={day:"за сегодня",week:"за неделю",month:"за месяц",all:"за всё время"};
+const PERIODS=[["day","Сегодня"],["week","Неделя"],["month","Месяц"],["all","Всё"]];
+const tg=window.Telegram?window.Telegram.WebApp:null;
+const API="https://surely-glaucoma-mustard.ngrok-free.dev";
+let CUR="₽", CATS={expense:[],income:[]}, curPeriod="month", canAdd=false;
+let addForm={type:"expense",category_id:null}, editForm={id:null,type:"expense",category_id:null};
+
+function fmt(n){ const s=n<0?"−":""; return s+Math.abs(n).toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2})+" "+CUR; }
+function fmtDate(iso){ const d=new Date(iso); if(isNaN(d))return ""; const p=x=>String(x).padStart(2,"0"); return `${p(d.getDate())}.${p(d.getMonth()+1)} ${p(d.getHours())}:${p(d.getMinutes())}`; }
+function el(h){ const t=document.createElement("template"); t.innerHTML=h.trim(); return t.content.firstChild; }
+function parseAmount(v){ const n=parseFloat((v||"").replace(/\s/g,"").replace(",",".")); return (isFinite(n)&&n>0)?n:null; }
+
+function donut(parts,total){
+  const R=58,C=2*Math.PI*R; let off=0,segs="";
+  parts.forEach((p,i)=>{ const len=(total?p.total/total:0)*C;
+    segs+=`<circle r="${R}" cx="65" cy="65" fill="none" stroke="${PALETTE[i%PALETTE.length]}" stroke-width="14" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}" transform="rotate(-90 65 65)"></circle>`; off+=len; });
+  return `<div class="donut"><svg viewBox="0 0 130 130" width="130" height="130">${segs}</svg><div class="center"><div class="c-label">Расходы</div><div class="c-val">${fmt(total)}</div></div></div>`;
+}
+
+function render(d){
+  CUR=d.currency||"₽"; CATS=d.categories||{expense:[],income:[]}; curPeriod=d.period||"month";
+  const lbl=PNAME[curPeriod], app=document.getElementById("app"); app.innerHTML="";
+
+  app.appendChild(el(`<div class="balance-card"><div class="label">Текущий баланс</div><div class="value">${fmt(d.balance)}</div></div>`));
+
+  if(canAdd){
+    const a=el(`<div class="actions"><button class="act out" id="b-out">➖ Расход</button><button class="act in" id="b-in">➕ Доход</button></div>`);
+    app.appendChild(a);
+    a.querySelector("#b-out").onclick=()=>openAdd("expense");
+    a.querySelector("#b-in").onclick=()=>openAdd("income");
+  }
+
+  const seg=el(`<div class="seg">${PERIODS.map(([k,t])=>`<button data-p="${k}" class="${k===curPeriod?"on":""}">${t}</button>`).join("")}</div>`);
+  seg.querySelectorAll("button").forEach(b=>b.onclick=()=>load(b.dataset.p));
+  app.appendChild(seg);
+
+  app.appendChild(el(`<div class="row">
+    <div class="pill"><div class="label">➕ Доход ${lbl}</div><div class="amt in">${fmt(d.month.income)}</div></div>
+    <div class="pill"><div class="label">➖ Расход ${lbl}</div><div class="amt out">${fmt(d.month.expense)}</div></div></div>`));
+
+  let parts=d.breakdown.slice();
+  if(parts.length>6){ const tail=parts.slice(5).reduce((s,p)=>s+p.total,0); parts=parts.slice(0,5).concat([{name:"Прочее",emoji:"📦",total:tail}]); }
+  const total=parts.reduce((s,p)=>s+p.total,0);
+  const sec=el(`<div class="section"><h2>Расходы ${lbl}</h2></div>`);
+  if(total>0){
+    const legend=parts.map((p,i)=>`<div class="li"><span class="dot" style="background:${PALETTE[i%PALETTE.length]}"></span><span class="nm">${p.emoji} ${p.name}</span><span class="pc">${Math.round(p.total/total*100)}%</span></div>`).join("");
+    sec.appendChild(el(`<div class="donut-wrap">${donut(parts,total)}<div class="legend">${legend}</div></div>`));
+  } else sec.appendChild(el(`<div class="empty">Расходов ${lbl} нет</div>`));
+  app.appendChild(sec);
+
+  const txSec=el(`<div class="section"><h2>Последние операции</h2></div>`);
+  if(d.recent.length){
+    d.recent.forEach(t=>{
+      const inc=t.type==="income", sign=inc?"+":"−", sub=[t.note,fmtDate(t.date)].filter(Boolean).join(" · ");
+      const row=el(`<div class="tx ${canAdd?"tap":""}"><div class="ico">${t.emoji}</div><div class="mid"><div class="cat">${t.category}</div><div class="sub">${sub}</div></div><div class="sum ${inc?"in":"out"}">${sign}${fmt(t.amount).replace("−","")}</div></div>`);
+      if(canAdd) row.onclick=()=>openEdit(t);
+      txSec.appendChild(row);
+    });
+  } else txSec.appendChild(el(`<div class="empty">Операций пока нет</div>`));
+  app.appendChild(txSec);
+}
+
+function buildChips(box, type, selectedId, onpick){
+  box.innerHTML="";
+  (CATS[type]||[]).forEach(c=>{
+    const chip=el(`<button class="chip ${c.id===selectedId?"sel":""}" data-id="${c.id}">${c.emoji} ${c.name}</button>`);
+    chip.onclick=()=>{ box.querySelectorAll(".chip").forEach(x=>x.classList.remove("sel")); chip.classList.add("sel"); onpick(c.id); };
+    box.appendChild(chip);
+  });
+}
+
+function openAdd(type){
+  addForm={type,category_id:null};
+  document.getElementById("add-title").textContent=type==="income"?"Новый доход":"Новый расход";
+  const s=document.getElementById("a-save"); s.style.background=type==="income"?"var(--green)":"var(--red)"; s.disabled=true;
+  document.getElementById("a-amount").value=""; document.getElementById("a-note").value="";
+  buildChips(document.getElementById("a-cats"), type, null, id=>{ addForm.category_id=id; validateAdd(); });
+  show("add-backdrop");
+}
+function validateAdd(){ document.getElementById("a-save").disabled=!(parseAmount(document.getElementById("a-amount").value)&&addForm.category_id); }
+
+function openEdit(t){
+  editForm={id:t.id,type:t.type,category_id:t.category_id};
+  document.getElementById("edit-title").textContent=t.type==="income"?"Доход":"Расход";
+  const s=document.getElementById("e-save"); s.style.background=t.type==="income"?"var(--green)":"var(--red)";
+  document.getElementById("e-amount").value=t.amount;
+  buildChips(document.getElementById("e-cats"), t.type, t.category_id, id=>{ editForm.category_id=id; });
+  show("edit-backdrop");
+}
+
+function show(id){ document.getElementById(id).classList.add("show"); }
+function hide(id){ document.getElementById(id).classList.remove("show"); }
+
+async function api(path, payload){
+  const res=await fetch(API+path,{ method:"POST", headers:{"Content-Type":"application/json","ngrok-skip-browser-warning":"true","X-Init-Data":tg?tg.initData:""}, body:JSON.stringify(payload) });
+  if(!res.ok) throw new Error("HTTP "+res.status);
+  return res.json();
+}
+function haptic(ok){ if(tg&&tg.HapticFeedback) tg.HapticFeedback.notificationOccurred(ok?"success":"error"); }
+
+async function submitAdd(){
+  const amount=parseAmount(document.getElementById("a-amount").value);
+  if(!amount||!addForm.category_id) return;
+  const b=document.getElementById("a-save"); b.disabled=true; b.textContent="Сохраняю…";
+  try{ await api("/api/add",{type:addForm.type,amount,category_id:addForm.category_id,note:document.getElementById("a-note").value}); haptic(true); hide("add-backdrop"); await load(curPeriod); }
+  catch(e){ haptic(false); alert("Не удалось сохранить: "+e.message); }
+  finally{ b.textContent="Сохранить"; b.disabled=false; }
+}
+
+async function submitEdit(){
+  const amount=parseAmount(document.getElementById("e-amount").value);
+  if(!amount){ alert("Введите сумму больше нуля"); return; }
+  const b=document.getElementById("e-save"); b.disabled=true; b.textContent="Сохраняю…";
+  try{ await api("/api/update",{id:editForm.id,amount,category_id:editForm.category_id}); haptic(true); hide("edit-backdrop"); await load(curPeriod); }
+  catch(e){ haptic(false); alert("Не удалось сохранить: "+e.message); }
+  finally{ b.textContent="Сохранить"; b.disabled=false; }
+}
+
+async function doDelete(){
+  if(!confirm("Удалить операцию?")) return;
+  try{ await api("/api/delete",{id:editForm.id}); haptic(true); hide("edit-backdrop"); await load(curPeriod); }
+  catch(e){ haptic(false); alert("Не удалось удалить: "+e.message); }
+}
+
+const DEMO={ currency:"₽", balance:42350, period:"month", month:{income:85000,expense:42650},
+  breakdown:[{name:"Продукты",emoji:"🛒",total:12400},{name:"Жильё",emoji:"🏠",total:9000},{name:"Кафе и рестораны",emoji:"🍽️",total:8300},{name:"Транспорт",emoji:"🚌",total:5200},{name:"Развлечения",emoji:"🎮",total:4100},{name:"Здоровье",emoji:"🩺",total:2150},{name:"Одежда",emoji:"👕",total:1500}],
+  recent:[{type:"expense",amount:540,category:"Продукты",emoji:"🛒",note:"Магазин",date:"2026-06-26T12:10:00"},{type:"income",amount:85000,category:"Зарплата",emoji:"💼",note:null,date:"2026-06-25T10:00:00"},{type:"expense",amount:320,category:"Кафе и рестораны",emoji:"🍽️",note:"Обед",date:"2026-06-25T13:30:00"}],
+  categories:{expense:[],income:[]} };
+
+async function load(period){
+  curPeriod=period||curPeriod;
+  if(!tg||!tg.initData){
+    canAdd=false; render(DEMO);
+    const app=document.getElementById("app");
+    app.insertBefore(el(`<div style="background:var(--card);border-radius:var(--radius);padding:10px 14px;margin-bottom:14px;color:var(--muted);font-size:13px;text-align:center">👀 Демо-режим. Открой приложение из бота, чтобы видеть свои данные, добавлять и править операции.</div>`), app.firstChild);
+    return;
+  }
+  try{
+    const res=await fetch(API+"/api/overview?period="+curPeriod,{ headers:{"ngrok-skip-browser-warning":"true","X-Init-Data":tg.initData} });
+    if(!res.ok) throw new Error("HTTP "+res.status);
+    canAdd=true; render(await res.json());
+  }catch(e){ document.getElementById("app").innerHTML=`<div class="state">Не удалось загрузить данные.<br>${e.message}</div>`; }
+}
+
+document.getElementById("a-amount").addEventListener("input", validateAdd);
+document.getElementById("a-save").addEventListener("click", submitAdd);
+document.getElementById("e-save").addEventListener("click", submitEdit);
+document.getElementById("e-del").addEventListener("click", doDelete);
+document.getElementById("add-backdrop").addEventListener("click", e=>{ if(e.target.id==="add-backdrop") hide("add-backdrop"); });
+document.getElementById("edit-backdrop").addEventListener("click", e=>{ if(e.target.id==="edit-backdrop") hide("edit-backdrop"); });
+
+if(tg){ tg.ready(); tg.expand(); }
+load("month");
+</script>
+</body>
+</html>
